@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER 
+  ADMIN
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  password String
+  role Role @default(USER)
+  createdAt DateTime @default(now())
+  sessions RefreshSession[]
+  monitors Monitor[]
+  webhookEndpoint WebhookEndpoint[]
+}
+model RefreshSession {
+  id String @id @default(uuid())
+  tokenHash String
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  @@index([userId])
+}
+enum MonitorStatus {
+  PENDING
+  UP
+  DOWN
+}
+model Monitor {
+  id String @id @default(uuid())
+  name String
+  url String
+  method String @default("GET")
+  intervalSec Int @default(60)
+  expectedStatus Int @default(200)
+  status MonitorStatus @default(PENDING)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  userId String
+  logs CheckLog[]
+  incedents Incedent[]
+  user User @relation(fields: [userId], references: [id])
+  @@index([userId])
+  
+
+}
+model CheckLog {
+  id String @id @default(uuid())
+  statusCode Int?
+  latencyMs Int
+  isSuccess Boolean
+  error String?
+  createdAt DateTime @default(now())
+  monitorId String
+  monitor Monitor @relation(fields: [monitorId], references: [id])
+  @@index([monitorId, createdAt])
+
+}
+model Incedent {
+  id String @id @default(uuid())
+  reason String
+  startedAt DateTime @default(now())
+  resolvedAt DateTime?
+  durationSec Int?
+  monitorId String
+  monitor Monitor @relation(fields: [monitorId], references: [id])
+  @@index([monitorId, resolvedAt])
+}
+model WebhookEndpoint {
+  id String @id @default(uuid())
+  url String
+  secret String
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  userId String
+  user User @relation(fields: [userId], references: [id])
+}
+
+
+
