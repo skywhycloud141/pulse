@@ -2,16 +2,20 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMonitorDto } from './dto/create-monitor.dto';
 import { UpdateMonitorDto } from './dto/update-monitor.dto';
+import { Queue } from 'bullmq';
+import { InjectQueue } from '@nestjs/bullmq';
 
 @Injectable()
 export class MonitorsService {
-    constructor(private prisma:PrismaService){}
-    create(userId:string,dto:CreateMonitorDto){
-        return this.prisma.monitor.create({
+    constructor(private prisma:PrismaService,@InjectQueue('monitor-checks') private checkQueue:Queue){}
+    async create(userId:string,dto:CreateMonitorDto){
+        const monitor = await this.prisma.monitor.create({
             data:{
                 ...dto,userId
             }
         });
+        await this.checkQueue.add('check-url', monitor);
+        return monitor
     }
     findAll(userId:string){
         return this.prisma.monitor.findMany({
