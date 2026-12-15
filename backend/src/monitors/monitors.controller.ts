@@ -34,6 +34,11 @@ export class MonitorsController {
     return this.monitorsService.findAll(req.user.userId);
   }
 
+  @Get(':id/logs')
+  findLogs(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.monitorsService.findLogs(id, req.user.userId);
+  }
+
   @Delete(':id')
   remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.monitorsService.remove(id, req.user.userId);

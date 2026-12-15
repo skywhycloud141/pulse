@@ -24,6 +24,21 @@ export class MonitorsService {
             }
         })
     }    
+    async findLogs(id: string, userId: string) {
+        const monitor = await this.prisma.monitor.findFirst({
+            where: { id, userId },
+        });
+        if (!monitor) {
+            throw new NotFoundException("Monitor is not found");
+        }
+
+        return this.prisma.checkLog.findMany({
+            where: { monitorId: id },
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+        });
+    }
+
     async remove(id:string,userId:string){
         const monitor = await this.prisma.monitor.findFirst({
             where:{
@@ -33,6 +48,8 @@ export class MonitorsService {
         if(!monitor){
             throw new NotFoundException("Monitor is not found")
         }
+        // BullMQ 6 uses Job Schedulers in place of the removed repeatable-job API.
+        await this.checkQueue.removeJobScheduler(monitor.id);
         return this.prisma.monitor.delete({
             where:{id}
         })
