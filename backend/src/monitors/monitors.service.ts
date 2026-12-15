@@ -14,6 +14,7 @@ export class MonitorsService {
                 ...dto,userId
             }
         });
+        console.log("Check")
         await this.checkQueue.add('check-url', monitor);
         return monitor
     }
