@@ -52,4 +52,12 @@ export class MonitorsController {
   ) {
     return this.monitorsService.update(id, req.user.userId, dto);
   }
+
+  @Get(':id/stats')
+  getStats(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ){
+    return this.monitorsService.getStats(id,req.user.userId)
+  }
 }

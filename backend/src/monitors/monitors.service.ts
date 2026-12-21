@@ -69,4 +69,46 @@ export class MonitorsService {
             data: dto,
         });
     }
+    async getStats(id:string,userId:string){
+        const monitor = await this.prisma.monitor.findFirst({
+            where:{
+                id,userId
+            }
+        })
+        if(!monitor){
+            throw new NotFoundException("Monitor is not found")
+        }
+        const [totalChecks,successChecks,agg] = await Promise.all([
+            this.prisma.checkLog.count({
+                where:{
+                    monitorId:id,
+
+                }
+            }),
+            this.prisma.checkLog.count({
+                where:{
+                    monitorId:id,isSuccess:true
+                }
+            }),
+            this.prisma.checkLog.aggregate({
+                where:{
+                    monitorId:id,
+
+                },
+                _avg:{
+                    latencyMs:true
+                }
+            })
+        ])
+        const uptimePercent = totalChecks>0
+            ? Number(((successChecks/totalChecks)*100).toFixed(2))
+            : 0
+        return {
+            monitorId:id,
+            status:monitor.status,
+            totalChecks,
+            uptimePercent,
+            avgLatencyMs:Math.round(agg._avg.latencyMs ?? 0)
+        }
+    }
 }
