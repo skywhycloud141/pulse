@@ -19,7 +19,7 @@ export class MonitorCheckProcessor extends WorkerHost {
         const start = performance.now();
         try {
             console.log("await fetch")
-            const response = await fetch(job.data.url,{method:job.data.method,signal:AbortSignal.timeout(10000)})
+            const response = await fetch(job.data.url,{method:job.data.method,redirect:'manual',signal:AbortSignal.timeout(10000)})
             console.log("Fetch success")
             const latency = Math.round(performance.now() - start)
             const isSuccess = response.status === job.data.expectedStatus

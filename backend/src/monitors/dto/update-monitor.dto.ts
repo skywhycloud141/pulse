@@ -1,4 +1,5 @@
-import { IsBoolean, IsInt, IsOptional, IsString, IsUrl, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, IsUrl, Min, Validate } from 'class-validator';
+import { IsSafeUrlConstraint } from '../validators/is-safe-url.validator';
 
 export class UpdateMonitorDto {
   @IsOptional()
@@ -7,6 +8,7 @@ export class UpdateMonitorDto {
 
   @IsOptional()
   @IsUrl()
+  @Validate(IsSafeUrlConstraint)
   url?: string;
 
   @IsOptional()
