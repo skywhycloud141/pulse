@@ -69,7 +69,7 @@ export class MonitorsService {
             data: dto,
         });
     }
-    async getStats(id:string,userId:string){
+    async getStats(id:string,userId:string,hours?:number){
         const monitor = await this.prisma.monitor.findFirst({
             where:{
                 id,userId
@@ -78,27 +78,32 @@ export class MonitorsService {
         if(!monitor){
             throw new NotFoundException("Monitor is not found")
         }
-        const [totalChecks,successChecks,agg] = await Promise.all([
+        const since = hours === undefined
+            ? undefined
+            : new Date(Date.now() - hours * 60 * 60 * 1000);
+        const checkWhere = {
+            monitorId: id,
+            ...(since ? { createdAt: { gte: since } } : {}),
+        };
+        const [totalChecks,successChecks,agg,openIncidents] = await Promise.all([
             this.prisma.checkLog.count({
-                where:{
-                    monitorId:id,
-
-                }
+                where: checkWhere,
             }),
             this.prisma.checkLog.count({
-                where:{
-                    monitorId:id,isSuccess:true
-                }
+                where: { ...checkWhere, isSuccess: true },
             }),
             this.prisma.checkLog.aggregate({
-                where:{
-                    monitorId:id,
-
-                },
+                where: checkWhere,
                 _avg:{
                     latencyMs:true
                 }
-            })
+            }),
+            this.prisma.incedent.count({
+                where: {
+                    monitorId: id,
+                    resolvedAt: null,
+                },
+            }),
         ])
         const uptimePercent = totalChecks>0
             ? Number(((successChecks/totalChecks)*100).toFixed(2))
@@ -108,7 +113,8 @@ export class MonitorsService {
             status:monitor.status,
             totalChecks,
             uptimePercent,
-            avgLatencyMs:Math.round(agg._avg.latencyMs ?? 0)
+            avgLatencyMs:Math.round(agg._avg.latencyMs ?? 0),
+            openIncidents,
         }
     }
 }

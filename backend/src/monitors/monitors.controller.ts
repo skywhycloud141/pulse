@@ -5,7 +5,9 @@ import {
   Get,
   Patch,
   Param,
+  ParseIntPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -57,7 +59,8 @@ export class MonitorsController {
   getStats(
     @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
+    @Query('hours', new ParseIntPipe({ optional: true })) hours?: number,
   ){
-    return this.monitorsService.getStats(id,req.user.userId)
+    return this.monitorsService.getStats(id, req.user.userId, hours);
   }
 }
