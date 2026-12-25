@@ -8,7 +8,7 @@ export class UpdateMonitorDto {
 
   @IsOptional()
   @IsUrl()
-  @Validate(IsSafeUrlConstraint)
+  @Validate(IsSafeUrlConstraint, [], { message: 'URL must not resolve to a private or local address' })
   url?: string;
 
   @IsOptional()

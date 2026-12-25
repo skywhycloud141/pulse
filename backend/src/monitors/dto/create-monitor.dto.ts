@@ -5,7 +5,7 @@ export class CreateMonitorDto {
     @IsString()
     name:string
     @IsUrl()
-    @Validate(IsSafeUrlConstraint)
+    @Validate(IsSafeUrlConstraint, [], { message: 'URL must not resolve to a private or local address' })
     url:string
     @IsInt()
     @IsOptional()
