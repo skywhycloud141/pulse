@@ -11,64 +11,100 @@ import { isIP } from 'node:net';
   async: true,
 })
 export class IsSafeUrlConstraint implements ValidatorConstraintInterface {
-  private isPrivateIp(address: string): boolean {
-    const ip = address.toLowerCase().replace(/^::ffff:/, '');
-
-    if (isIP(ip) === 4) {
-      const octets = ip.split('.').map(Number);
-      const [a, b, c] = octets;
-
-      return (
-        a === 0 ||
-        a === 10 ||
-        a === 127 ||
-        a >= 224 ||
-        (a === 100 && b >= 64 && b <= 127) ||
-        (a === 169 && b === 254) ||
-        (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && b === 168) ||
-        (a === 192 && b === 0 && c === 0) ||
-        (a === 192 && b === 0 && c === 2) ||
-        (a === 192 && b === 88 && c === 99) ||
-        (a === 198 && (b === 18 || b === 19)) ||
-        (a === 198 && b === 51 && c === 100) ||
-        (a === 203 && b === 0 && c === 113)
-      );
-    }
-
-    if (isIP(ip) === 6) {
-      // Only globally routed IPv6 unicast addresses are allowed. This also
-      // blocks loopback, link-local, unique-local, mapped and reserved ranges.
-      return !/^2[0-9a-f]{3}:/.test(ip);
-    }
-
-    return true;
-  }
-
-  async validate(urlString: string) {
+  async validate(urlString: string): Promise<boolean> {
     try {
-      const parsed = new URL(urlString);
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
+      const url = new URL(urlString);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
         return false;
       }
 
-      const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-      if (
-        hostname === 'localhost' ||
-        hostname.endsWith('.localhost') ||
-        hostname.endsWith('.local')
-      ) {
+      const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (this.isLocalHostname(hostname)) {
         return false;
       }
 
       const addresses = await lookup(hostname, { all: true });
-      return addresses.length > 0 && addresses.every(({ address }) => !this.isPrivateIp(address));
+      return (
+        addresses.length > 0 &&
+        addresses.every(({ address }) => this.isPublicAddress(address))
+      );
     } catch {
+      // Invalid URLs and failed DNS lookups must not be accepted.
       return false;
     }
   }
 
-  defaultMessage(_args: ValidationArguments) {
+  defaultMessage(_args: ValidationArguments): string {
     return 'URL must not resolve to a private or local address';
+  }
+
+  private isLocalHostname(hostname: string): boolean {
+    return (
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname.endsWith('.local')
+    );
+  }
+
+  private isPublicAddress(address: string): boolean {
+    const normalizedAddress = address.toLowerCase().replace(/^::ffff:/, '');
+
+    if (isIP(normalizedAddress) === 4) {
+      return this.isPublicIpv4Address(normalizedAddress);
+    }
+
+    if (isIP(normalizedAddress) === 6) {
+      return this.isPublicIpv6Address(normalizedAddress);
+    }
+
+    // Unknown address formats are rejected because they cannot be verified.
+    return false;
+  }
+
+  private isPublicIpv4Address(address: string): boolean {
+    const [first, second, third] = address.split('.').map(Number);
+
+    // Private, loopback, and unspecified IPv4 addresses.
+    const isPrivateOrLoopback =
+      first === 0 ||
+      first === 10 ||
+      first === 127 ||
+      (first === 172 && second >= 16 && second <= 31) ||
+      (first === 192 && second === 168);
+
+    // Link-local addresses, including addresses used by local networks.
+    const isLinkLocal = first === 169 && second === 254;
+
+    // These ranges are reserved for internal network use, documentation,
+    // or network testing. They are not public destinations for a monitor.
+    const isSpecialUse =
+      (first === 100 && second >= 64 && second <= 127) ||
+      (first === 192 && second === 0) ||
+      (first === 192 && second === 88 && third === 99) ||
+      (first === 198 && second >= 18 && second <= 19) ||
+      (first === 198 && second === 51 && third === 100) ||
+      (first === 203 && second === 0 && third === 113);
+
+    // Multicast and reserved IPv4 addresses start at 224.
+    const isMulticastOrReserved = first >= 224;
+
+    return !(
+      isPrivateOrLoopback ||
+      isLinkLocal ||
+      isSpecialUse ||
+      isMulticastOrReserved
+    );
+  }
+
+  private isPublicIpv6Address(address: string): boolean {
+    // IPv6 addresses use colon-separated hexadecimal segments. Public IPv6
+    // addresses start with a first segment from 2000 through 3fff, such as
+    // 2001:4860:.... Addresses like ::1 and fe80:... do not, so are rejected.
+    const firstSegmentText = address.split(':')[0];
+    const firstSegment = firstSegmentText
+      ? Number.parseInt(firstSegmentText, 16)
+      : 0;
+
+    return firstSegment >= 0x2000 && firstSegment <= 0x3fff;
   }
 }
